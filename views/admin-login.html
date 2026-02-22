@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Admin Login</title>
+  <link rel="stylesheet" href="style.css">
+  <style>
+    .center-container {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      height: 100vh;
+      background: linear-gradient(to right, #e3f2fd, #bbdefb);
+    }
+    .form-box {
+      background: white;
+      padding: 30px;
+      border-radius: 10px;
+      box-shadow: 0px 4px 20px rgba(0, 0, 0, 0.1);
+      width: 350px;
+      text-align: center;
+    }
+    .form-box h2 {
+      color: #1565c0;
+      margin-bottom: 20px;
+    }
+    .form-box input {
+      width: 100%;
+      padding: 10px;
+      margin: 8px 0;
+      border: 1px solid #ccc;
+      border-radius: 6px;
+      font-size: 1rem;
+    }
+    .form-box button {
+      width: 100%;
+      padding: 12px;
+      margin-top: 10px;
+      border: none;
+      border-radius: 6px;
+      background: #2196f3;
+      color: white;
+      font-size: 1rem;
+      cursor: pointer;
+      transition: background 0.3s ease;
+    }
+    .form-box button:hover {
+      background: #1976d2;
+    }
+    .password-container {
+      position: relative;
+    }
+    .toggle-password {
+      position: absolute;
+      right: 10px;
+      top: 35%;
+      cursor: pointer;
+      font-size: 14px;
+    }
+  </style>
+</head>
+<body>
+  <div class="center-container">
+    <div class="form-box">
+      <h2>Admin Login</h2>
+      <form id="loginForm">
+        <input name="username" placeholder="Username" required>
+        
+        <div class="password-container">
+          <input name="password" id="password" placeholder="Password" type="password" required>
+          <span class="toggle-password" onclick="togglePassword()">👁</span>
+        </div>
+        
+        <button type="submit">Login</button>
+        <button type="button" onclick="window.location.href='home.html'">Back to Home</button>
+      </form>
+    </div>
+  </div>
+
+  <script>
+    function togglePassword() {
+      const passField = document.getElementById("password");
+      passField.type = passField.type === "password" ? "text" : "password";
+    }
+
+    document.getElementById("loginForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const data = Object.fromEntries(new FormData(e.target));
+      const res = await fetch("http://localhost:3000/api/admins/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(data)
+      });
+      const msg = await res.json();
+      alert(msg.message);
+      if (msg.message.includes("successful")) {
+        localStorage.setItem("admin", JSON.stringify(msg.admin));
+        window.location.href = "admin-panel.html";
+      }
+    });
+  </script>
+</body>
+</html>

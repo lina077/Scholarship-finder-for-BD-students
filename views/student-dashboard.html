@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Student Dashboard</title>
+  <link rel="stylesheet" href="style.css">
+  <style>
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 15px 20px;
+      background: #2196f3;
+      color: white;
+    }
+    header h2 {
+      margin: 0;
+    }
+    header button {
+      background: #f44336;
+      color: white;
+      border: none;
+      padding: 8px 14px;
+      cursor: pointer;
+      border-radius: 5px;
+    }
+    header button:hover {
+      background: #d32f2f;
+    }
+    .container {
+      padding: 20px;
+    }
+    #searchForm {
+      display: flex;
+      justify-content: center;
+      gap: 10px;
+      margin: 20px 0;
+    }
+    .results-section {
+      display: flex;
+      gap: 20px;
+    }
+    .scholarship-card {
+      border: 1px solid #ccc;
+      padding: 10px;
+      margin: 10px 0;
+      border-radius: 5px;
+      background: #fff;
+    }
+    .bookmark-btn {
+      background: #4caf50;
+      color: white;
+      border: none;
+      padding: 5px 10px;
+      cursor: pointer;
+      border-radius: 3px;
+    }
+    .bookmark-btn:hover {
+      background: #388e3c;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h2 id="welcome"></h2>
+    <button onclick="logout()">Logout</button>
+  </header>
+
+  <div class="container">
+    <h3 style="text-align:center;">Search Scholarships</h3>
+    <form id="searchForm">
+      <input name="cgpa" placeholder="Max CGPA" type="number" step="0.01">
+      <input name="subject" placeholder="Subject">
+      <button type="submit">Search</button>
+    </form>
+
+    <div class="results-section">
+      <div style="flex: 1;">
+        <h3>Available Scholarships</h3>
+        <div id="scholarships"></div>
+      </div>
+      <div style="flex: 1;">
+        <h3>My Bookmarked Scholarships</h3>
+        <div id="bookmarks"></div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const student = JSON.parse(localStorage.getItem("student"));
+    if (!student) {
+      alert("Please login first!");
+      window.location.href = "login.html";
+    } else {
+      document.getElementById("welcome").innerText = `Welcome, ${student.name}!`;
+    }
+
+    async function loadScholarships(filters = null) {
+      let url = "http://localhost:3000/api/scholarships";
+      if (filters) {
+        url = `http://localhost:3000/api/scholarships/search?${new URLSearchParams(filters)}`;
+      }
+      const res = await fetch(url);
+      const data = await res.json();
+      displayScholarships(data);
+    }
+
+    function displayScholarships(data) {
+      const container = document.getElementById("scholarships");
+      container.innerHTML = "";
+      if (data.length === 0) {
+        container.innerHTML = "<i>No scholarships found.</i>";
+        return;
+      }
+      data.forEach(s => {
+        const div = document.createElement("div");
+        div.className = "scholarship-card";
+        div.innerHTML = `
+          <b>${s.title}</b><br>
+          Subject: ${s.subject || "N/A"}<br>
+          Country: ${s.country || "N/A"}<br>
+          CGPA Required: ${s.cgpa_required || "N/A"}<br>
+          Deadline: ${s.deadline || "N/A"}<br>
+          <button class="bookmark-btn" onclick="bookmark(${s.id})">Bookmark</button>
+        `;
+        container.appendChild(div);
+      });
+    }
+
+    document.getElementById("searchForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const filters = Object.fromEntries(new FormData(e.target));
+      await loadScholarships(filters);
+      await loadBookmarks();
+    });
+
+    async function bookmark(id) {
+      const res = await fetch("http://localhost:3000/api/bookmarks", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ student_id: student.id, scholarship_id: id })
+      });
+      const msg = await res.json();
+      alert(msg.message);
+      loadBookmarks();
+    }
+
+    async function loadBookmarks() {
+      const res = await fetch(`http://localhost:3000/api/bookmarks/${student.id}`);
+      const bookmarks = await res.json();
+      const container = document.getElementById("bookmarks");
+      container.innerHTML = "";
+      if (bookmarks.length === 0) {
+        container.innerHTML = "<i>No bookmarks yet.</i>";
+        return;
+      }
+      bookmarks.forEach(s => {
+        const div = document.createElement("div");
+        div.className = "scholarship-card";
+        div.innerHTML = `
+          <b>${s.title}</b><br>
+          Subject: ${s.subject || "N/A"}<br>
+          Country: ${s.country || "N/A"}<br>
+          CGPA Required: ${s.cgpa_required || "N/A"}<br>
+          Deadline: ${s.deadline || "N/A"}<br>
+          Status: 
+          <select onchange="updateBookmarkStatus(${s.bookmark_id}, this.value)">
+            <option value="pending" ${s.status === 'pending' ? 'selected' : ''}>Pending</option>
+            <option value="applied" ${s.status === 'applied' ? 'selected' : ''}>Applied</option>
+            <option value="accepted" ${s.status === 'accepted' ? 'selected' : ''}>Accepted</option>
+            <option value="rejected" ${s.status === 'rejected' ? 'selected' : ''}>Rejected</option>
+          </select>
+          <br>
+          <button onclick="unbookmark(${s.id})" style="background:red">Remove</button>
+        `;
+        container.appendChild(div);
+      });
+    }
+
+    async function updateBookmarkStatus(bookmarkId, status) {
+      await fetch(`http://localhost:3000/api/bookmarks/${bookmarkId}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ status })
+      });
+      alert("Status updated!");
+    }
+
+    async function unbookmark(id) {
+      const res = await fetch(`http://localhost:3000/api/bookmarks/${student.id}/${id}`, {
+        method: "DELETE"
+      });
+      const msg = await res.json();
+      alert(msg.message);
+      loadBookmarks();
+    }
+
+    function logout() {
+      localStorage.removeItem("student");
+      window.location.href = "login.html";
+    }
+
+    loadScholarships();
+    loadBookmarks();
+  </script>
+</body>
+</html>

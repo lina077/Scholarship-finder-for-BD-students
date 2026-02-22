@@ -1,0 +1,143 @@
+<div class="container mt-4"> 
+    <div style="display: flex; justify-content: space-between; align-items: center;">
+        <h2>Manage Scholarships</h2>
+        <button onclick="logout()" style="background-color: red; color: white; border: none; padding: 8px 12px; cursor: pointer;">
+            Logout
+        </button>
+    </div>
+
+    <!-- Add New Scholarship -->
+    <form id="addScholarshipForm" class="mb-4">
+        <input type="text" id="title" placeholder="Title" required>
+        <input type="text" id="description" placeholder="Description" required>
+        <input type="text" id="country" placeholder="Country" required>
+        <input type="text" id="subject" placeholder="Subject" required>
+        <input type="number" step="0.01" id="cgpa_required" placeholder="CGPA Required" required>
+        <input type="date" id="deadline" required>
+        <button type="submit">Add Scholarship</button>
+    </form>
+
+    <!-- Scholarships Table -->
+    <table border="1" cellpadding="5" cellspacing="0" style="width:100%">
+        <thead>
+            <tr>
+                <th>Title</th>
+                <th>Description</th>
+                <th>Country</th>
+                <th>Subject</th>
+                <th>CGPA</th>
+                <th>Deadline</th>
+                <th>Actions</th>
+            </tr>
+        </thead>
+        <tbody id="scholarshipTableBody"></tbody>
+    </table>
+
+    <br>
+    <button onclick="viewStudentDashboard()">
+        View Student Dashboard
+    </button>
+</div>
+
+<script>
+const API_URL = "http://localhost:3000/api/scholarships";
+
+// ✅ Logout function
+function logout() {
+    // Clear session/localStorage (depending on your auth)
+    localStorage.removeItem("adminLoggedIn");
+    sessionStorage.removeItem("adminLoggedIn");
+    window.location.href = "login.html"; // redirect to login page
+}
+
+// ✅ View Student Dashboard without login prompt
+function viewStudentDashboard() {
+    window.location.href = 'student-dashboard.html?fromAdmin=true';
+}
+
+function formatDateToYMD(date) {
+    return date.replace(/-/g, '/'); // yyyy/mm/dd
+}
+
+// Load Scholarships
+function loadScholarships() {
+    fetch(API_URL)
+        .then(res => res.json())
+        .then(data => {
+            const tbody = document.getElementById('scholarshipTableBody');
+            tbody.innerHTML = '';
+            data.forEach(s => {
+                tbody.innerHTML += `
+                    <tr>
+                        <td contenteditable="true" id="title-${s.id}">${s.title}</td>
+                        <td contenteditable="true" id="description-${s.id}">${s.description}</td>
+                        <td contenteditable="true" id="country-${s.id}">${s.country}</td>
+                        <td contenteditable="true" id="subject-${s.id}">${s.subject}</td>
+                        <td contenteditable="true" id="cgpa_required-${s.id}">${s.cgpa_required}</td>
+                        <td>
+                            <input type="date" id="deadline-${s.id}" value="${s.deadline.replace(/\//g, '-')}">
+                        </td>
+                        <td>
+                            <button onclick="updateScholarship(${s.id})">Save</button>
+                            <button onclick="deleteScholarship(${s.id})">Delete</button>
+                        </td>
+                    </tr>
+                `;
+            });
+        });
+}
+
+// Add Scholarship
+document.getElementById('addScholarshipForm').addEventListener('submit', e => {
+    e.preventDefault();
+    const dateValue = document.getElementById('deadline').value;
+    const formattedDate = formatDateToYMD(dateValue);
+
+    const scholarship = {
+        title: document.getElementById('title').value,
+        description: document.getElementById('description').value,
+        country: document.getElementById('country').value,
+        subject: document.getElementById('subject').value,
+        cgpa_required: document.getElementById('cgpa_required').value,
+        deadline: formattedDate
+    };
+
+    fetch(API_URL + "/add", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(scholarship)
+    }).then(() => {
+        loadScholarships();
+        document.getElementById('addScholarshipForm').reset();
+    });
+});
+
+// Update Scholarship
+function updateScholarship(id) {
+    const deadlineValue = document.getElementById(`deadline-${id}`).value;
+    const formattedDate = formatDateToYMD(deadlineValue);
+
+    const updatedData = {
+        title: document.getElementById(`title-${id}`).innerText,
+        description: document.getElementById(`description-${id}`).innerText,
+        country: document.getElementById(`country-${id}`).innerText,
+        subject: document.getElementById(`subject-${id}`).innerText,
+        cgpa_required: document.getElementById(`cgpa_required-${id}`).innerText,
+        deadline: formattedDate
+    };
+
+    fetch(`${API_URL}/${id}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(updatedData)
+    }).then(() => loadScholarships());
+}
+
+// Delete Scholarship
+function deleteScholarship(id) {
+    fetch(`${API_URL}/${id}`, { method: "DELETE" })
+        .then(() => loadScholarships());
+}
+
+loadScholarships();
+</script>
